@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Data Harvest Monitor</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Courier New', monospace;
+            background: #0a0a0a;
+            color: #00ff00;
+            overflow: hidden;
+            height: 100vh;
+        }
+
+        /* Glitch overlay */
+        .glitch-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: repeating-linear-gradient(
+                0deg,
+                rgba(0, 0, 0, 0.15),
+                rgba(0, 0, 0, 0.15) 1px,
+                transparent 1px,
+                transparent 2px
+            );
+            pointer-events: none;
+            z-index: 9999;
+            animation: scanlines 8s linear infinite;
+        }
+
+        @keyframes scanlines {
+            0% { transform: translateY(0); }
+            100% { transform: translateY(10px); }
+        }
+
+        .container {
+            display: flex;
+            height: 100vh;
+            position: relative;
+        }
+
+        /* Database Feed Section */
+        .feed-section {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            background: linear-gradient(180deg, #0f0f0f 0%, #1a1a1a 100%);
+        }
+
+        .feed-section::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .feed-section::-webkit-scrollbar-track {
+            background: #0a0a0a;
+        }
+
+        .feed-section::-webkit-scrollbar-thumb {
+            background: #00ff00;
+            border-radius: 4px;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            padding: 20px;
+            border-bottom: 2px solid #00ff00;
+            animation: flicker 3s infinite;
+        }
+
+        @keyframes flicker {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.8; }
+            51% { opacity: 1; }
+            52% { opacity: 0.9; }
+            53% { opacity: 1; }
+        }
+
+        .header h1 {
+            font-size: 2em;
+            text-shadow: 0 0 10px #00ff00;
+            letter-spacing: 3px;
+        }
+
+        .header .subtitle {
+            color: #ff0000;
+            font-size: 0.9em;
+            margin-top: 10px;
+            text-shadow: 0 0 5px #ff0000;
+        }
+
+        .stats {
+            display: flex;
+            justify-content: space-around;
+            margin-bottom: 30px;
+            padding: 15px;
+            background: rgba(0, 255, 0, 0.05);
+            border: 1px solid #00ff00;
+        }
+
+        .stat-item {
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 1.5em;
+            color: #ff0000;
+            text-shadow: 0 0 5px #ff0000;
+        }
+
+        .stat-label {
+            font-size: 0.8em;
+            margin-top: 5px;
+        }
+
+        /* Identity Cards */
+        .identity-card {
+            background: linear-gradient(135deg, #1a1a1a 0%, #2a2a2a 100%);
+            border: 1px solid #00ff00;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 15px;
+            box-shadow: 0 0 20px rgba(0, 255, 0, 0.2);
+            transition: all 0.3s ease;
+            animation: cardGlitch 5s infinite;
+        }
+
+        .identity-card:hover {
+            box-shadow: 0 0 30px rgba(0, 255, 0, 0.4);
+            transform: translateX(-5px);
+        }
+
+        @keyframes cardGlitch {
+            0%, 100% { transform: translateX(0); }
+            98% { transform: translateX(0); }
+            98.5% { transform: translateX(-3px); }
+            99% { transform: translateX(2px); }
+            99.5% { transform: translateX(0); }
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #00ff00;
+        }
+
+        .user-id {
+            font-size: 1.2em;
+            color: #00ff00;
+            text-shadow: 0 0 5px #00ff00;
+            font-weight: bold;
+        }
+
+        .timestamp {
+            font-size: 0.8em;
+            color: #ff0000;
+        }
+
+        .profile-desc {
+            font-size: 1.1em;
+            color: #ffffff;
+            margin-bottom: 15px;
+            text-shadow: 0 0 3px #ffffff;
+        }
+
+        .data-points {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+        }
+
+        .data-point {
+            background: rgba(0, 255, 0, 0.05);
+            padding: 8px;
+            border-left: 2px solid #00ff00;
+            font-size: 0.85em;
+        }
+
+        .data-label {
+            color: #00ff00;
+            margin-bottom: 3px;
+        }
+
+        .data-value {
+            color: #ffffff;
+        }
+
+        /* Heat Map Section */
+        .map-section {
+            width: 400px;
+            background: #0f0f0f;
+            border-left: 2px solid #00ff00;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .map-header {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .map-header h2 {
+            font-size: 1.3em;
+            text-shadow: 0 0 10px #00ff00;
+            margin-bottom: 10px;
+        }
+
+        .map-container {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        .us-map {
+            width: 100%;
+            max-width: 350px;
+            height: auto;
+            filter: drop-shadow(0 0 10px #00ff00);
+        }
+
+        .heat-point {
+            position: absolute;
+            width: 8px;
+            height: 8px;
+            background: #ff0000;
+            border-radius: 50%;
+            box-shadow: 0 0 10px #ff0000, 0 0 20px #ff0000;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% {
+                transform: scale(1);
+                opacity: 1;
+            }
+            50% {
+                transform: scale(1.5);
+                opacity: 0.5;
+            }
+        }
+
+        .map-stats {
+            margin-top: 20px;
+            padding: 15px;
+            background: rgba(255, 0, 0, 0.05);
+            border: 1px solid #ff0000;
+        }
+
+        .map-stat {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+            font-size: 0.9em;
+        }
+
+        .warning {
+            margin-top: 20px;
+            padding: 15px;
+            background: rgba(255, 0, 0, 0.1);
+            border: 1px solid #ff0000;
+            text-align: center;
+            animation: warningBlink 2s infinite;
+        }
+
+        @keyframes warningBlink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+
+        .warning-text {
+            color: #ff0000;
+            font-size: 0.85em;
+            text-shadow: 0 0 5px #ff0000;
+        }
+
+        /* Random glitch effect */
+        @keyframes textGlitch {
+            0% { transform: translate(0); }
+            20% { transform: translate(-2px, 2px); }
+            40% { transform: translate(-2px, -2px); }
+            60% { transform: translate(2px, 2px); }
+            80% { transform: translate(2px, -2px); }
+            100% { transform: translate(0); }
+        }
+
+        .glitch {
+            animation: textGlitch 0.3s infinite;
+        }
+    </style>
+</head>
+<body>
+    <div class="glitch-overlay"></div>
+    
+    <div class="container">
+        <!-- Database Feed -->
+        <div class="feed-section" id="feedSection">
+            <div class="header">
+                <h1>DATA HARVEST MONITOR</h1>
+                <div class="subtitle">ACTIVE SURVEILLANCE NETWORK</div>
+            </div>
+
+            <div class="stats">
+                <div class="stat-item">
+                    <div class="stat-value">30</div>
+                    <div class="stat-label">PROFILES HARVESTED</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value">LIVE</div>
+                    <div class="stat-label">STATUS</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value">98.7%</div>
+                    <div class="stat-label">SUCCESS RATE</div>
+                </div>
+            </div>
+
+            <div id="identityFeed"></div>
+        </div>
+
+        <!-- Heat Map -->
+        <div class="map-section">
+            <div class="map-header">
+                <h2>ORIGIN TRACKER</h2>
+                <div style="color: #ff0000; font-size: 0.8em;">REAL-TIME MONITORING</div>
+            </div>
+
+            <div class="map-container">
+                <svg class="us-map" viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg">
+                    <!-- Globe circle -->
+                    <circle cx="200" cy="200" r="160" 
+                            fill="none" 
+                            stroke="#00ff00" 
+                            stroke-width="3" 
+                            opacity="0.9"/>
+                    <!-- Latitude lines -->
+                    <ellipse cx="200" cy="200" rx="160" ry="40" 
+                             fill="none" 
+                             stroke="#00ff00" 
+                             stroke-width="1" 
+                             opacity="0.4"/>
+                    <ellipse cx="200" cy="200" rx="160" ry="80" 
+                             fill="none" 
+                             stroke="#00ff00" 
+                             stroke-width="1" 
+                             opacity="0.4"/>
+                    <ellipse cx="200" cy="200" rx="160" ry="120" 
+                             fill="none" 
+                             stroke="#00ff00" 
+                             stroke-width="1" 
+                             opacity="0.4"/>
+                    <!-- Longitude lines -->
+                    <ellipse cx="200" cy="200" rx="40" ry="160" 
+                             fill="none" 
+                             stroke="#00ff00" 
+                             stroke-width="1" 
+                             opacity="0.4"/>
+                    <ellipse cx="200" cy="200" rx="80" ry="160" 
+                             fill="none" 
+                             stroke="#00ff00" 
+                             stroke-width="1" 
+                             opacity="0.4"/>
+                    <ellipse cx="200" cy="200" rx="120" ry="160" 
+                             fill="none" 
+                             stroke="#00ff00" 
+                             stroke-width="1" 
+                             opacity="0.4"/>
+                    <!-- Center meridian -->
+                    <line x1="200" y1="40" x2="200" y2="360" 
+                          stroke="#00ff00" 
+                          stroke-width="1" 
+                          opacity="0.4"/>
+                    <!-- Equator -->
+                    <line x1="40" y1="200" x2="360" y2="200" 
+                          stroke="#00ff00" 
+                          stroke-width="1" 
+                          opacity="0.4"/>
+                </svg>
+                <div id="heatPoints"></div>
+            </div>
+
+            <div class="map-stats">
+                <div class="map-stat">
+                    <span>Active Zones:</span>
+                    <span class="glitch" style="color: #ff0000;">18</span>
+                </div>
+                <div class="map-stat">
+                    <span>Highest Density:</span>
+                    <span style="color: #ff0000;">East Coast</span>
+                </div>
+                <div class="map-stat">
+                    <span>New Entries:</span>
+                    <span style="color: #ff0000;">+3 (Last Hour)</span>
+                </div>
+            </div>
+
+            <div class="warning">
+                <div class="warning-text">⚠ UNAUTHORIZED ACCESS DETECTED ⚠</div>
+                <div class="warning-text" style="font-size: 0.7em; margin-top: 10px;">
+                    THIS IS AN EDUCATIONAL DEMONSTRATION
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Generate 30 fake identities (mostly mothers)
+        const identities = [
+            {
+                id: "USR-7A4K9B2",
+                desc: "Mother of 2. Lives in 3-bedroom colonial home. Lawyer at corporate firm. Recently divorced (8 months). Children ages 7 and 10. Active on 5 social media platforms. Recent searches: 'single parent support groups', 'affordable family vacation'. Last purchase: Mother's Day card supplies.",
+                location: "Boston, MA",
+                age: "38-42",
+                interests: "Crafts, Family Photos, Home Decor",
+                device: "iPhone 12",
+                timestamp: "2024-05-10 14:23:17"
+            },
+            {
+                id: "USR-3M8P5L1",
+                desc: "Mother of 3. Lives in 2-story suburban home. Elementary school teacher. Married 12 years. Children ages 4, 6, and 9. Active on 6 social media accounts. Recent searches: 'easy dinner recipes for picky eaters', 'children's birthday party ideas'. Visits crafting websites daily.",
+                location: "Chicago, IL",
+                age: "35-39",
+                interests: "Cooking, Kids Activities, DIY",
+                device: "Samsung Galaxy",
+                timestamp: "2024-05-10 14:18:45"
+            },
+            {
+                id: "USR-9R2N7C6",
+                desc: "Single mother of 1. Lives in downtown apartment. Freelance photographer. Never married. Child age 5. Active on 7 social media platforms. Recent searches: 'affordable childcare Seattle', 'single mom dating'. Last purchase: camera equipment and art supplies.",
+                location: "Seattle, WA",
+                age: "32-36",
+                interests: "Photography, Art, Nature",
+                device: "iPhone 13",
+                timestamp: "2024-05-10 14:15:33"
+            },
+            {
+                id: "USR-4L6T8V3",
+                desc: "Mother of 1. Lives in modern condo. Yoga instructor. Married 4 years. Child age 2. Active on 4 social media platforms. Recent searches: 'toddler sleep training methods', 'organic baby food recipes'. Subscribes to 3 wellness apps. Recent purchase: meditation cushions.",
+                location: "Austin, TX",
+                age: "29-33",
+                interests: "Yoga, Wellness, Reading",
+                device: "iPad Pro",
+                timestamp: "2024-05-10 14:12:09"
+            },
+            {
+                id: "USR-2K9H4M7",
+                desc: "Working mother of 2. Lives in Manhattan apartment. Investment banker. Married 15 years. Children ages 11 and 13. Active on 3 professional networks. Recent searches: 'work-life balance tips', 'family vacation destinations Europe'. Annual income $250K+. Nanny employed full-time.",
+                location: "New York, NY",
+                age: "40-44",
+                interests: "Career, Family Time, Travel",
+                device: "MacBook Pro",
+                timestamp: "2024-05-10 14:08:52"
+            },
+            {
+                id: "USR-8F3D1S5",
+                desc: "Grandmother of 6. Lives in retirement community. Retired nurse. Widowed 3 years. Active on 2 social media platforms. Recent searches: 'baking recipes for grandchildren', 'senior travel groups'. Visits grandchildren twice weekly. Recent purchase: gardening tools and baking supplies.",
+                location: "Miami, FL",
+                age: "62-66",
+                interests: "Grandchildren, Gardening, Baking",
+                device: "iPad",
+                timestamp: "2024-05-10 14:05:21"
+            },
+            {
+                id: "USR-6Q7W2N9",
+                desc: "Mother of 4. Lives in 4-bedroom ranch house. Stay-at-home mom. Married 18 years. Children ages 6, 9, 12, and 15. Active on 5 social media platforms. Recent searches: 'bulk grocery shopping deals', 'meal prep for large families'. Runs family budget blog. Recent purchase: organizational storage bins.",
+                location: "Phoenix, AZ",
+                age: "42-46",
+                interests: "Organization, Budget Shopping, Family Meals",
+                device: "Android Tablet",
+                timestamp: "2024-05-10 14:01:47"
+            },
+            {
+                id: "USR-1V5B8P4",
+                desc: "First-time mother. Lives in rental house. Graphic designer on maternity leave. Married 2 years. Infant age 4 months. Active on 8 social media platforms. Recent searches: '4-month sleep regression', 'postpartum depression support'. Joined 12 mom groups online. Recent purchase: baby monitor and sleep training books.",
+                location: "Portland, OR",
+                age: "27-31",
+                interests: "Baby Care, Parenting Tips, Sleep Training",
+                device: "iPhone 14",
+                timestamp: "2024-05-10 13:58:15"
+            },
+            {
+                id: "USR-5J2M9K6",
+                desc: "Stay-at-home mother of 3. Lives in mountain view home. Former accountant. Married 10 years. Children ages 5, 8, and 11 (all homeschooled). Active on 6 social media platforms. Recent searches: 'homeschool curriculum reviews', 'DIY science experiments'. Recent purchase: educational materials and craft supplies.",
+                location: "Denver, CO",
+                age: "33-37",
+                interests: "Homeschooling, Crafts, Meal Prep",
+                device: "Desktop PC",
+                timestamp: "2024-05-10 13:54:39"
+            },
+            {
+                id: "USR-7C4H8L2",
+                desc: "Mother of twin boys. Lives in townhouse. Pharmacist working part-time. Married 8 years. Twins age 5. Active on 4 social media platforms. Recent searches: 'parenting twins strategies', 'kindergarten readiness'. Uses 3 scheduling apps. Recent purchase: matching outfits and educational toys.",
+                location: "Philadelphia, PA",
+                age: "36-40",
+                interests: "Multitasking, Schedules, Quick Recipes",
+                device: "Surface Pro",
+                timestamp: "2024-05-10 13:51:03"
+            },
+            {
+                id: "USR-3T9R5W1",
+                desc: "Adoptive mother of 2. Lives in beachside bungalow. Social worker. Married 16 years. Children ages 6 and 8 (adopted internationally). Active on 5 social media platforms. Recent searches: 'transracial adoption support', 'cultural heritage activities for kids'. Volunteers weekly. Recent purchase: children's books about diversity.",
+                location: "San Diego, CA",
+                age: "41-45",
+                interests: "Family Support, Community, Volunteering",
+                device: "iPhone 11",
+                timestamp: "2024-05-10 13:47:28"
+            },
+            {
+                id: "USR-8N6P2M5",
+                desc: "Mother of 2. Lives in suburban split-level home. High school English teacher. Married 11 years. Children ages 8 and 10. Active on 4 social media platforms. PTA president at local elementary school. Recent searches: 'youth soccer registration', 'school fundraising ideas'. Recent purchase: sports equipment and team jerseys.",
+                location: "Detroit, MI",
+                age: "34-38",
+                interests: "Kids Sports, School Events, PTA",
+                device: "Samsung Galaxy",
+                timestamp: "2024-05-10 13:43:51"
+            },
+            {
+                id: "USR-4B1L7K9",
+                desc: "Working mother of 1. Lives in Victorian home. Software engineer at tech startup. Married 6 years. Child age 4. Active on 6 social media platforms. Recent searches: 'best preschools San Francisco', 'work from home productivity tips'. Gym membership active. Annual income $180K. Recent purchase: standing desk and fitness tracker.",
+                location: "San Francisco, CA",
+                age: "37-41",
+                interests: "Tech, Work-Life Balance, Fitness",
+                device: "MacBook Air",
+                timestamp: "2024-05-10 13:40:14"
+            },
+            {
+                id: "USR-9D5F3S8",
+                desc: "Stepmother to 2. Lives in renovated craftsman home. Marketing director. Married 3 years (second marriage). Stepchildren ages 9 and 12 (part-time custody). Active on 5 social media platforms. Recent searches: 'blended family therapy', 'co-parenting strategies'. Recent purchase: family counseling sessions and self-help books.",
+                location: "Atlanta, GA",
+                age: "35-39",
+                interests: "Blended Family, Relationships, Self-Care",
+                device: "iPhone 13",
+                timestamp: "2024-05-10 13:36:42"
+            },
+            {
+                id: "USR-2W8V6H4",
+                desc: "Mother of 1. Lives in music row apartment. Session musician. Married 5 years. Child age 3. Active on 7 social media platforms. Recent searches: 'toddler music classes Nashville', 'healthy toddler meal ideas'. Works irregular hours. Recent purchase: musical instruments for toddlers and cooking gadgets.",
+                location: "Nashville, TN",
+                age: "30-34",
+                interests: "Music, Toddler Activities, Cooking",
+                device: "iPad Mini",
+                timestamp: "2024-05-10 13:33:05"
+            },
+            {
+                id: "USR-6M3N9R7",
+                desc: "Mother of 3. Lives in lakeside home. Insurance agent. Married 14 years. Children ages 7, 10, and 12. Active on 4 social media platforms. Recent searches: 'family camping Minnesota', 'budget-friendly vacations'. Owns minivan and boat. Recent purchase: camping gear and travel guides.",
+                location: "Minneapolis, MN",
+                age: "39-43",
+                interests: "Outdoor Activities, Family Trips, Budget Tips",
+                device: "Chromebook",
+                timestamp: "2024-05-10 13:29:27"
+            },
+            {
+                id: "USR-1P7T4L2",
+                desc: "First-time mother. Lives in planned community. Casino dealer. Married 1 year. Infant age 2 months. Active on 9 social media platforms. Recent searches: 'newborn sleep schedules', 'best baby products 2024'. Joined 15 online mom groups. Recent purchase: baby registry items worth $3,500.",
+                location: "Las Vegas, NV",
+                age: "26-30",
+                interests: "Baby Products, Parenting Blogs, Mom Groups",
+                device: "iPhone 12",
+                timestamp: "2024-05-10 13:25:51"
+            },
+            {
+                id: "USR-5K8C2V6",
+                desc: "Mother of 2 teenagers. Lives in 4-bedroom traditional home. Bank manager. Married 22 years. Children ages 16 and 18. Active on 3 social media platforms. Recent searches: 'college application deadlines', 'financing college education'. Oldest applying to 8 universities. Recent purchase: SAT prep courses and college visit expenses.",
+                location: "Charlotte, NC",
+                age: "45-49",
+                interests: "Teen Issues, College Prep, Empty Nest",
+                device: "Desktop PC",
+                timestamp: "2024-05-10 13:22:18"
+            },
+            {
+                id: "USR-3S6W1M9",
+                desc: "Young mother of 1. Lives in starter home. Influencer/content creator. Married 2 years. Child age 18 months. Active on 12 social media platforms. Family vlog channel with 45K subscribers. Recent searches: 'toddler fashion trends', 'monetizing family content'. Recent purchase: ring light and video editing software.",
+                location: "Salt Lake City, UT",
+                age: "24-28",
+                interests: "Social Media, Fashion, Family Vlogs",
+                device: "iPhone 14 Pro",
+                timestamp: "2024-05-10 13:18:44"
+            },
+            {
+                id: "USR-7H4Q8B5",
+                desc: "Mother of 2. Lives in ranch-style home. Dental hygienist working 3 days/week. Married 9 years. Children ages 6 and 8. Active on 3 social media platforms. Recent searches: 'healthy school lunch ideas', 'affordable after-school programs'. Uses budgeting app religiously. Recent purchase: lunch containers and activity enrollment fees.",
+                location: "Columbus, OH",
+                age: "36-40",
+                interests: "School Lunches, After-School Activities, Budget",
+                device: "Android Phone",
+                timestamp: "2024-05-10 13:15:09"
+            },
+            {
+                id: "USR-9L2F5N3",
+                desc: "Great-grandmother of 8. Lives in assisted living facility. Retired seamstress. Widowed 15 years. Active on 1 social media platform (Facebook). Recent searches: 'family tree templates', 'preserving old recipes'. Calls family daily. Recent purchase: photo albums and scrapbooking supplies.",
+                location: "Tampa, FL",
+                age: "73-77",
+                interests: "Family History, Recipes, Heritage",
+                device: "iPad",
+                timestamp: "2024-05-10 13:11:36"
+            },
+            {
+                id: "USR-4R7D9K1",
+                desc: "Mother of 1. Lives in apartment complex. Retail manager. Single by choice. Child age 3. Active on 5 social media platforms. Recent searches: 'single mom by choice support', 'toddler independence activities'. Daycare expenses $1,200/month. Recent purchase: educational toys and toddler books.",
+                location: "Indianapolis, IN",
+                age: "31-35",
+                interests: "Baby Gear, Parenting Hacks, Mom Life",
+                device: "Samsung Galaxy",
+                timestamp: "2024-05-10 13:08:02"
+            },
+            {
+                id: "USR-8T3P6W2",
+                desc: "Working mother of 2. Lives in suburban condo. Product manager at tech company. Married 9 years. Children ages 5 and 7. Active on 4 social media platforms. Recent searches: 'flexible work arrangements', 'quality time activities'. Works from home 3 days/week. Recent purchase: family board games and meal kit subscription.",
+                location: "San Jose, CA",
+                age: "38-42",
+                interests: "Career Growth, Childcare, Time Management",
+                device: "MacBook Pro",
+                timestamp: "2024-05-10 13:04:25"
+            },
+            {
+                id: "USR-2V9H5L7",
+                desc: "Mother of 4. Lives in farmhouse on 5 acres. Homeschool educator and blogger. Married 20 years. Children ages 8, 11, 13, and 16. Active on 6 social media platforms. Recent searches: 'bulk food storage', 'teaching multiple grade levels'. Earns income from educational blog. Recent purchase: curriculum materials and farm supplies.",
+                location: "Jacksonville, FL",
+                age: "43-47",
+                interests: "Large Family Tips, Bulk Shopping, Organization",
+                device: "Desktop PC",
+                timestamp: "2024-05-10 13:00:51"
+            },
+            {
+                id: "USR-6N1C8M4",
+                desc: "Expecting mother (7 months pregnant). Lives in newly purchased home. Physical therapist on leave. Married 3 years. First child. Active on 10 social media platforms. Recent searches: 'hospital bag checklist', 'newborn essentials'. Attended 4 birthing classes. Recent purchase: nursery furniture worth $5,000.",
+                location: "Fort Worth, TX",
+                age: "28-32",
+                interests: "Pregnancy, Baby Names, Nursery Setup",
+                device: "iPhone 13",
+                timestamp: "2024-05-10 12:57:16"
+            },
+            {
+                id: "USR-1F4K7S9",
+                desc: "Mother of twin girls. Lives in gated community. Event planner working from home. Married 7 years. Twins age 4. Active on 5 social media platforms. Recent searches: 'twin birthday party ideas', 'handling twin rivalry'. Uses color-coding system. Recent purchase: matching birthday dresses and party supplies.",
+                location: "Baltimore, MD",
+                age: "35-39",
+                interests: "Double Strollers, Twin Tips, Multiples Support",
+                device: "iPad Pro",
+                timestamp: "2024-05-10 12:53:42"
+            },
+            {
+                id: "USR-5W8B3P6",
+                desc: "Grandmother of 5. Lives in family compound. Retired teacher. Married 45 years. Grandchildren ages 2-12. Active on 3 social media platforms. Recent searches: 'grandparent rights', 'age-appropriate activities by age'. Provides childcare 3 times weekly. Recent purchase: outdoor play equipment and baking ingredients.",
+                location: "Oklahoma City, OK",
+                age: "65-69",
+                interests: "Spoiling Grandkids, Crafts, Stories",
+                device: "Android Tablet",
+                timestamp: "2024-05-10 12:50:07"
+            },
+            {
+                id: "USR-3M7L2D1",
+                desc: "Single mother of 2. Lives in duplex rental. Waitress working double shifts. Divorced 2 years. Children ages 8 and 11. Active on 4 social media platforms. Recent searches: 'child support enforcement', 'free after-school programs'. Works 60 hours/week. Recent purchase: school supplies and used clothing.",
+                location: "Louisville, KY",
+                age: "33-37",
+                interests: "Side Hustles, Single Parent Support, Budgeting",
+                device: "iPhone 11",
+                timestamp: "2024-05-10 12:46:33"
+            },
+            {
+                id: "USR-9R5T6H8",
+                desc: "Mother of 3. Lives in historic neighborhood home. Middle school principal. Married 16 years. Children ages 9, 12, and 14. Active on 3 social media platforms. Recent searches: 'teen mental health resources', 'family communication strategies'. Commutes 45 minutes daily. Recent purchase: family therapy sessions and sports fees.",
+                location: "Memphis, TN",
+                age: "40-44",
+                interests: "School Involvement, Kid Sports, Family Dinners",
+                device: "Chromebook",
+                timestamp: "2024-05-10 12:42:58"
+            },
+            {
+                id: "USR-4K2Q9V5",
+                desc: "Foster mother to 3 children. Lives in 5-bedroom home. Licensed foster care provider. Married 19 years. Foster children ages 6, 9, and 15 (current placement). Active on 4 social media platforms. Recent searches: 'trauma-informed parenting', 'foster care training'. Fostered 18 children over 10 years. Recent purchase: therapy resources and comfort items.",
+                location: "Milwaukee, WI",
+                age: "44-48",
+                interests: "Foster Care, Child Advocacy, Community Service",
+                device: "Desktop PC",
+                timestamp: "2024-05-10 12:39:24"
+            }
+        ];
+
+        // Render identity cards
+        const feedSection = document.getElementById('identityFeed');
+        identities.forEach(identity => {
+            const card = document.createElement('div');
+            card.className = 'identity-card';
+            card.innerHTML = `
+                <div class="card-header">
+                    <div class="user-id">${identity.id}</div>
+                    <div class="timestamp">${identity.timestamp}</div>
+                </div>
+                <div class="profile-desc">${identity.desc}</div>
+                <div class="data-points">
+                    <div class="data-point">
+                        <div class="data-label">LOCATION:</div>
+                        <div class="data-value">${identity.location}</div>
+                    </div>
+                    <div class="data-point">
+                        <div class="data-label">AGE RANGE:</div>
+                        <div class="data-value">${identity.age}</div>
+                    </div>
+                    <div class="data-point">
+                        <div class="data-label">INTERESTS:</div>
+                        <div class="data-value">${identity.interests}</div>
+                    </div>
+                    <div class="data-point">
+                        <div class="data-label">DEVICE:</div>
+                        <div class="data-value">${identity.device}</div>
+                    </div>
+                </div>
+            `;
+            feedSection.appendChild(card);
+        });
+
+        // Heat map points (approximate US city positions)
+        const heatMapLocations = [
+            { x: '75%', y: '35%' },  // Boston
+            { x: '60%', y: '42%' },  // Chicago
+            { x: '10%', y: '25%' },  // Seattle
+            { x: '42%', y: '62%' },  // Austin
+            { x: '78%', y: '40%' },  // New York
+            { x: '82%', y: '70%' },  // Miami
+            { x: '30%', y: '60%' },  // Phoenix
+            { x: '8%', y: '30%' },   // Portland
+            { x: '38%', y: '48%' },  // Denver
+            { x: '77%', y: '46%' },  // Philadelphia
+            { x: '15%', y: '65%' },  // San Diego
+            { x: '63%', y: '38%' },  // Detroit
+            { x: '12%', y: '45%' },  // San Francisco
+            { x: '70%', y: '60%' },  // Atlanta
+            { x: '56%', y: '58%' },  // Nashville
+            { x: '55%', y: '35%' },  // Minneapolis
+            { x: '25%', y: '58%' },  // Las Vegas
+            { x: '73%', y: '56%' },  // Charlotte
+            { x: '35%', y: '50%' },  // Salt Lake City
+            { x: '68%', y: '46%' },  // Columbus
+        ];
+
+        const mapContainer = document.querySelector('.map-container');
+        heatMapLocations.forEach((loc, index) => {
+            const point = document.createElement('div');
+            point.className = 'heat-point';
+            point.style.left = loc.x;
+            point.style.top = loc.y;
+            point.style.animationDelay = `${index * 0.2}s`;
+            mapContainer.appendChild(point);
+        });
+
+        // Random glitch effect on some text elements
+        setInterval(() => {
+            const glitchElements = document.querySelectorAll('.glitch');
+            glitchElements.forEach(el => {
+                if (Math.random() > 0.7) {
+                    el.style.animation = 'none';
+                    setTimeout(() => {
+                        el.style.animation = 'textGlitch 0.3s infinite';
+                    }, 50);
+                }
+            });
+        }, 3000);
+
+        // Occasional screen flicker
+        setInterval(() => {
+            if (Math.random() > 0.85) {
+                document.body.style.opacity = '0.7';
+                setTimeout(() => {
+                    document.body.style.opacity = '1';
+                }, 50);
+            }
+        }, 5000);
+    </script>
+</body>
+</html>
